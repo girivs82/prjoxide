@@ -444,8 +444,10 @@ impl BitstreamParser {
         let mut last_addr = None;
         let mut curr_chunk : Option<(u32, Vec<u8>)> = None;
         let mut chunks = Vec::new();
+        // LFCPNX PCIe link layer registers (two links, 64 KiB each): see below
+        let is_pcie_ll = |a: u32| c.family == "LFCPNX" && a & 0xFFFE0000 == 0x3E400000;
         // The 0x0E000000 region is special
-        for (&addr, &val) in c.ipconfig.iter().filter(|(&a, _)| a & 0xFF000000 != 0x0E000000 ) {
+        for (&addr, &val) in c.ipconfig.iter().filter(|(&a, _)| a & 0xFF000000 != 0x0E000000 && !is_pcie_ll(a)) {
             if last_addr.is_none() || (last_addr.unwrap() + 1 != addr)
                 || (curr_chunk.is_some() && curr_chunk.as_ref().unwrap().1.len() >= 40960) {
                 // All cases where we start a new chunk
@@ -468,6 +470,21 @@ impl BitstreamParser {
         e.sort_by_key(|&(a, _)| std::cmp::Reverse(((a & 0xFF00) >> 8, a)));
         for (addr, val) in e {
             chunks.push((addr, vec![val]))
+        }
+        // The PCIe link layer is written last, one 32-bit register at a time in Radiant's order: link 1
+        // descending but its 0xF000 block last, then link 0 descending.
+        let mut regs: Vec<u32> = c.ipconfig.keys().filter(|&&a| is_pcie_ll(a)).map(|&a| a & !3).collect();
+        regs.dedup();
+        regs.sort_by_key(|&a| {
+            let group = match a & 0x1FFFF {
+                0x10000..=0x1EFFF => 0,
+                0x1F000..=0x1FFFF => 1,
+                _ => 2,
+            };
+            (group, std::cmp::Reverse(a))
+        });
+        for addr in regs {
+            chunks.push((addr, (0..4).map(|i| c.ipconfig.get(&(addr + i)).cloned().unwrap_or(0)).collect()));
         }
         // Write out chunks
         for (start, bytes) in chunks {

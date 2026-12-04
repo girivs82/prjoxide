@@ -608,6 +608,8 @@ Please make sure Oxide and nextpnr are up to date. If they are, consider reporti
             return "LRAM_INIT";
         } else if ip.starts_with("PCS_LANE") {
             return "PCS_LANE";
+        } else if ip.starts_with("PCIE_LL") {
+            return "PCIE_LL";
         } else {
             panic!("no IP data for {}", ip);
         }
@@ -692,6 +694,29 @@ Please make sure Oxide and nextpnr are up to date. If they are, consider reporti
                     let bit_val = v.bit(i as u64);
                     for bit in wb {
                         self.set_ip_bit(baseaddr, bit.frame as u32, bit.bit as u32, bit.invert != bit_val);
+                    }
+                }
+            }
+            if ip.starts_with("PCIE_LL") {
+                // Like Radiant, leave out the 32-bit registers that are at their default. The
+                // always_on bits hold the defaults; a register they do not fully cover has no known
+                // default and is always written.
+                let mut defaults: BTreeMap<u32, (u32, u32)> = BTreeMap::new();
+                for bit in tdb.always_on.iter() {
+                    let pos = (3 - (bit.frame as u32 & 3)) * 8 + bit.bit as u32;
+                    let e = defaults.entry(bit.frame as u32 & !3).or_insert((0, 0));
+                    e.0 |= 1 << pos;
+                    if !bit.invert {
+                        e.1 |= 1 << pos;
+                    }
+                }
+                for (word, (known, value)) in defaults {
+                    let addr = baseaddr + word;
+                    let current = (0..4).fold(0u32, |v, i| (v << 8) | self.ipconfig.get(&(addr + i)).cloned().unwrap_or(0) as u32);
+                    if known == 0xFFFFFFFF && current == value {
+                        for i in 0..4 {
+                            self.ipconfig.remove(&(addr + i));
+                        }
                     }
                 }
             }
