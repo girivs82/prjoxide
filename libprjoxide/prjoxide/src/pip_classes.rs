@@ -255,3 +255,20 @@ pub fn classify_pip(src_x: i32, src_y: i32, src_name: &str, dst_x: i32, dst_y: i
     }
     None
 }
+
+#[cfg(test)]
+mod tests {
+    use super::classify_pip;
+
+    #[test]
+    fn clock_tree_wires_classify_at_every_index() {
+        for (src, dst, class) in [
+            ("HPRX0200", "VPSX0200", "hprx -> vpsx"),
+            ("HPRX1100", "VPSX1100", "hprx -> vpsx"),
+            ("VPSX1500", "HPBX0200", "vpsx -> hpbx"),
+            ("HPBX1200", "JCLK0", "hpbx -> clk"),
+        ] {
+            assert_eq!(classify_pip(0, 0, src, 0, 0, dst).as_deref(), Some(class));
+        }
+    }
+}
