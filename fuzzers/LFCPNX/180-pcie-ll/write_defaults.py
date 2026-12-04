@@ -3,7 +3,8 @@
 LFCPNX/iptypes/<TYPE>.defaults.json = {attribute: value}, words as sized hex, enums as the option name.
   PCIE_LL     every attribute in PCIE_LL.ron (PCIELL primitive defaults)
   PCS_LANE    every attribute in PCS_LANE.ron (PCSX1 defaults; a PCSX4 lane's CH<k>_<name> is <name>)
-  PCS_QUAD    attributes that set PCS_<n> tile bits, not lane registers (PCSX4 defaults; see 170's README)
+  PCS_QUAD    attributes that set PCS_<n> tile bits, not lane registers (PCSX1 defaults; see 170's README)
+  PCSX2, PCSX4  parameters whose default differs from PCS_LANE / PCS_QUAD, under the primitive's own names
 Only the values are taken from Radiant's simulation models; prjoxide itself does not read these files.
 usage: write_defaults.py DBDIR [RADIANT_SIM_DIR]   (default cae_library/simulation/verilog/lfcpnx)"""
 import json, os, re, sys
@@ -25,9 +26,17 @@ for typ, prim in (("PCIE_LL", "PCIELL"), ("PCS_LANE", "PCSX1")):
     for a, w in words.items(): out[a] = hexv(p[a], w)
     for a, opts in enums.items(): assert p[a] in opts, (a, p[a]); out[a] = p[a]
     emit(typ, out)
-p4 = params("PCSX4")
-assert p4["TX_BOND_MODE"] == p4["RX_BOND_MODE"]
-q = {a: p4[a] for a in ("PIPE_LN2LK", "PWDN_N")}
-q.update({a: p4["CH0_" + a] for a in ("IDDQ_PCS", "LANE_EN", "MODESEL", "PHY_MODE")})
-q["BOND_MODE"] = hexv(p4["TX_BOND_MODE"], 5)
+p1 = params("PCSX1")
+assert p1["TX_BOND_MODE"] == p1["RX_BOND_MODE"]
+q = {a: p1[a] for a in ("PIPE_LN2LK", "PWDN_N", "IDDQ_PCS", "LANE_EN", "MODESEL", "PHY_MODE")}
+q["BOND_MODE"] = hexv(p1["TX_BOND_MODE"], 5)
 emit("PCS_QUAD", q)
+# PCSX2 / PCSX4: only what differs from the two files above, with the primitive's own (CH<k>_) parameter names
+for prim in ("PCSX2", "PCSX4"):
+    d = {}
+    for a, v in params(prim).items():
+        b = re.sub(r"^CH\d_", "", a)
+        if p1.get(b, v) == v: continue
+        assert b in out or b in q, a
+        d[a] = hexv(v, int(out[b].split("'")[0])) if b in out and "'" in out[b] else v
+    emit(prim, d)

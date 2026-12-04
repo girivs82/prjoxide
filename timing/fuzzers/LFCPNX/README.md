@@ -227,3 +227,6 @@ is the one that is on the clock net in exactly the designs where the pin was dri
   `LFCPNX/fixed_pairs.json` in the database, with each pair's lane and the MODESEL values that use it.
   Radiant's mapper rejects a design with two of the pairs swapped.
 - **Not located:** `CH<k>_AUXCLK`, which Radiant ties to constant 1 (an open input reads 1 as well).
+- **Ports:** `LFCPNX/primitive_ports.json` in the database (`write_primitive_ports.py`) relates the ports of PCIELL, PCSX4 and
+  PCSREFMUX to these pins. Some buses are numbered differently: PCIELL `LMMIOFFSET` / `UCFG_ADDR` and PCSX4
+  `CH<k>_PIPE_TX_DEEMPH` bit i is pin i + 2. It also lists the pads, the inputs to leave open and the outputs with no known wire.

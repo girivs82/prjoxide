@@ -33,8 +33,8 @@ Radiant-generated is committed; the scripts regenerate it.
 
 - `PMACLKIN_USED` in the same tiles (F20B0): DISABLED (bit set) when the lane's `PMACLKIN` is not driven, in any
   mode. It is its own enum and not part of `MODESEL.PCIE`, so PCIe lanes that do drive the clock decode too.
-- `iptypes/PCIE_LL.defaults.json`, `PCS_LANE.defaults.json`, `PCS_QUAD.defaults.json` (`write_defaults.py`):
-  the default value of every attribute. prjoxide does not read them.
+- `iptypes/*.defaults.json` (`write_defaults.py`): attribute defaults of PCIE_LL and the PCS (see 170-mpcs-serdes). prjoxide
+  does not read them.
 - Fabric pins (conns of `PCIE_LL` and `PCS_0`..`PCS_3`): see
   [26-pcie-pins](../../../timing/fuzzers/LFCPNX/26-pcie-pins/PINS.md). `write_tiles.py` keeps them;
   170-mpcs-serdes's `write_db.py` does not, so re-run `write_tiles.py` and `infer_pcie_conns.py --write` after it.

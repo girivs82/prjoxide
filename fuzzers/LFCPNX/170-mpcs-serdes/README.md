@@ -31,13 +31,23 @@ bitstreams, no licence feature needed). Nothing Radiant-generated is committed; 
   No Radiant setting changes them. Their function is unknown, probably defaults for the unused
   SERDES / PCS blocks. They are not needed on silicon: designs without them work.
 
-- `iptypes/PCS_LANE.defaults.json` / `iptypes/PCS_QUAD.defaults.json` (written by
-  `180-pcie-ll/write_defaults.py`; prjoxide does not read them): the primitives' default values for designs that
-  give only the attributes they change. PCS_LANE covers every lane register attribute. PCS_QUAD covers the attributes
-  that set `PCS_<n>` tile bits instead: `LANE_EN`, `MODESEL` (per lane, tile `PCS_<n>`), and, on `PCS_0` / `PCS_4`,
-  `PWDN_N`, `IDDQ_PCS`, `PHY_MODE`, `PIPE_LN2LK` and `BOND_MODE`. `LANE_USED` / `QUAD_USED` have no default: they are
-  ENABLED on every tile a PCSX instance uses. PCS_LANE is from PCSX1; on a PCSX4 (lanes 2 and 3 only) `TX_FIFO_AF`
-  and `TX_FIFO_AE` default to `4'hC` / `4'h4` instead of 0.
+- **Attribute defaults** (written by `180-pcie-ll/write_defaults.py`; prjoxide does not read them), for designs that give only
+  the attributes they change:
+  - `iptypes/PCS_LANE.defaults.json`: every lane register attribute. `iptypes/PCS_QUAD.defaults.json`: the attributes that set
+    `PCS_<n>` tile bits instead. Both hold PCSX1's values.
+  - `iptypes/PCSX4.defaults.json` / `PCSX2.defaults.json`: only the parameters whose default differs on those primitives, under
+    their own names (`CH2_TX_FIFO_AF`, ...). On a PCSX4, `MODESEL` is PCS, `PIPE_LN2LK` is X4, and lanes 2 and 3 have
+    `TX_FIFO_AF` / `TX_FIFO_AE` = `4'hC` / `4'h4`.
+  - `LANE_USED` / `QUAD_USED` have no default: they are ENABLED on every tile a PCSX instance uses.
+- **Parameter classes of PCSX4** (1793 parameters):
+  - Lane registers, 1760: `CH<k>_<name>`, `<name>` in `PCS_LANE`.
+  - Lane tile settings, 8: `CH<k>_LANE_EN`, `CH<k>_MODESEL` (tile `PCS_<k>`; LANE_EN has no bit on lane 1).
+  - Quad tile settings, 12: `PIPE_LN2LK`, `PWDN_N`, `TX_BOND_MODE` = `RX_BOND_MODE` (together `BOND_MODE`), and `CH<k>_IDDQ_PCS` /
+    `CH<k>_PHY_MODE`, whose bits are on `PCS_0` (only lane 0's parameters were tested).
+  - No bits of their own, 13: `CH<k>_HINT`, `GSR` (both varied, no effect), `LANE_ID` (placement), and `PROTOCOL`, `DATARATE`,
+    `GRP_NAME`, `CH<k>_MISC_CTRL`, which were never varied alone.
+  - **Open:** a 4-lane build with `MODESEL` PCS and `PROTOCOL` G8B10B decodes with `BOND_MODE` 00100 although both bond parameters
+    are 0. Whether `PROTOCOL` or `MODESEL` causes it is not known (Radiant rejects PCS with `PROTOCOL` PCIE). PCIe x4 gives 00000.
 
 Radiant writes the lane registers one byte at a time, omitting bytes that are at their default, in
 descending order of (address bits 8-15, address); prjoxide's packer does the same (it writes the whole
