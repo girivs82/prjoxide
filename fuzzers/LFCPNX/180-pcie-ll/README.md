@@ -31,9 +31,13 @@ Radiant-generated is committed; the scripts regenerate it.
 - `tiletypes/PCS_0.ron`..`PCS_3.ron`: `MODESEL.PCIE` (F29B0). It clears when the lanes are in PCS mode.
   `write_tiles.py` adds it to the files 170-mpcs-serdes writes; re-run it after that fuzzer's `write_db.py`.
 
-Not decoded: **F20B0 of PCS_0..PCS_3** is set in every build of the PCIe PHY here, and in none of the
-MPCS builds of 170-mpcs-serdes. It does not follow the lane MODESEL / PROTOCOL, `PIPE_LN2LK`, or whether a
-PCIELL is present. Its function is unknown; designs using the PCIe PHY need `PCS_n.UNKNOWN.20.0`.
+- `PMACLKIN_USED` in the same tiles (F20B0): DISABLED (bit set) when the lane's `PMACLKIN` is not driven, in any
+  mode. It is its own enum and not part of `MODESEL.PCIE`, so PCIe lanes that do drive the clock decode too.
+- `iptypes/PCIE_LL.defaults.json`, `PCS_LANE.defaults.json`, `PCS_QUAD.defaults.json` (`write_defaults.py`):
+  the default value of every attribute. prjoxide does not read them.
+- Fabric pins (conns of `PCIE_LL` and `PCS_0`..`PCS_3`): see
+  [26-pcie-pins](../../../timing/fuzzers/LFCPNX/26-pcie-pins/PINS.md). `write_tiles.py` keeps them;
+  170-mpcs-serdes's `write_db.py` does not, so re-run `write_tiles.py` and `infer_pcie_conns.py --write` after it.
 
 ## Order of the bus writes
 

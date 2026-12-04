@@ -196,3 +196,33 @@ and routes, relative to the pad pair's `_0` tile. `infer_report.txt` has every p
   - 46 of the generator's 48 OUTDELAYAs were placed.
   - The timing flow's readback images show TAP_PLC bits at C134 as unknown. The TAP region of
     readback frames is not laid out like the tile grid.
+
+## 26-pcie-pins: fabric pins of the PCIe link layer (PCIELL) and the PCS (PCSX4)
+
+**Designs** (28, Radiant 2026.1): the PCIe PHY wrapper of Radiant's IP generator with every fabric pin of
+the PCIELL and the PCSX4 on its own register, placed differently in each design.
+- `gen_pcie_pins.py` writes designs 1-13. It needs the generated wrapper (`PCIE_IP_DIR`); it is Lattice's and
+  not included.
+- `gen_batch2.py` writes designs 14-25 (`PCS_TIES=1`): the PCS pins the wrapper ties to 0 also get registers,
+  and each design leaves a different set of clock pins off (`clkoff.json`).
+- Designs 26-28 (`PCS_TIES=1 SCAN_PINS=1`) add the scan and test pins.
+- `build_pin.sh` builds one design and stops on any licence message.
+
+**Method:** `tools/radiant-fuzz/infer_pcie_conns.py` (`--vote --clkoff=clkoff.json --write`) traces each pin's
+SDF arc through the decoded routing to one CIB wire in row 1. Clock pins have no data arc; a clock pin's wire
+is the one that is on the clock net in exactly the designs where the pin was driven.
+
+**Results:**
+- **Pins:** 1426 unanimous, 5 voted (one stray arc each), none unresolved; plus 30 clock and refclk mux
+  connections. 1461 conns in total. No wire is used twice. Five of the unanimous pins have only 3 arcs:
+  PCIELL `SCAN_RST`, and PCS `SCAN_CLK`, `SCAN_RST`, `ACTMD`, `ALTCLK_SEL`.
+- **Names:** `J<pin>_PCIELL_CORE_PCIELL0` in PCIE_LL; `J<pin>_PCS_CORE_PCS<k>` in PCS_<k> for PCSX4 pin
+  `CH<k>_<pin>`. [PINS.md](26-pcie-pins/PINS.md) has every pin.
+- **Clock outputs:** `LINK0_CKUSRO` drives the top mid mux's `JPCIEUSRCLK0`. `LINK1_CKUSRO` on
+  `JPCIEUSRCLK1` is by elimination.
+- **Pins that must be driven low:** 532 PCS pins, 2 PCIELL pins and 4 pins of the reference clock mux
+  (PCSREFMUX8) in `LFCPNX/tied_inputs.json`. An open CIB input reads 1, so leaving them open changes the
+  configuration. Which of the mux's three select pins is on which of its wires is not known (same net).
+- **Fixed wiring:** 899 pairs between the PCIELL and the PCSX4 (mostly PIPE) are hard-wired:
+  [fixed_pairs.json](26-pcie-pins/fixed_pairs.json). `ALTCLKIN` comes from the refclk mux.
+- **Not located:** `CH<k>_AUXCLK`, which Radiant ties to constant 1 (an open input reads 1 as well).

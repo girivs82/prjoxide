@@ -480,7 +480,7 @@ def parse_vo(fn):
     """(member logical name -> top-level SDF cell, top-level cell -> top port names)"""
     text = open(fn).read()
     modules, bodies = {}, {}
-    for m in re.finditer(r'^module (\S+) \((.*?)\);(.*?)^endmodule', text, re.S | re.M):
+    for m in re.finditer(r'^module\s+(\S+)\s+\((.*?)\);(.*?)^endmodule', text, re.S | re.M):
         name, body = m.group(1), m.group(3)
         bodies[name] = body
         body = body.split("specify")[0]

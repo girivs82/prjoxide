@@ -31,6 +31,14 @@ bitstreams, no licence feature needed). Nothing Radiant-generated is committed; 
   No Radiant setting changes them. Their function is unknown, probably defaults for the unused
   SERDES / PCS blocks. They are not needed on silicon: designs without them work.
 
+- `iptypes/PCS_LANE.defaults.json` / `iptypes/PCS_QUAD.defaults.json` (written by
+  `180-pcie-ll/write_defaults.py`; prjoxide does not read them): the primitives' default values for designs that
+  give only the attributes they change. PCS_LANE covers every lane register attribute. PCS_QUAD covers the attributes
+  that set `PCS_<n>` tile bits instead: `LANE_EN`, `MODESEL` (per lane, tile `PCS_<n>`), and, on `PCS_0` / `PCS_4`,
+  `PWDN_N`, `IDDQ_PCS`, `PHY_MODE`, `PIPE_LN2LK` and `BOND_MODE`. `LANE_USED` / `QUAD_USED` have no default: they are
+  ENABLED on every tile a PCSX instance uses. PCS_LANE is from PCSX1; on a PCSX4 (lanes 2 and 3 only) `TX_FIFO_AF`
+  and `TX_FIFO_AE` default to `4'hC` / `4'h4` instead of 0.
+
 Radiant writes the lane registers one byte at a time, omitting bytes that are at their default, in
 descending order of (address bits 8-15, address); prjoxide's packer does the same (it writes the whole
 block, including bytes at their default). Flags byte as for the other bus writes (0x10 vs 0xD0+CRC).
