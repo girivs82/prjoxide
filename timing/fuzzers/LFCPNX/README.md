@@ -223,6 +223,7 @@ is the one that is on the clock net in exactly the designs where the pin was dri
 - **Pins that must be driven low:** 532 PCS pins, 2 PCIELL pins and 4 pins of the reference clock mux
   (PCSREFMUX8) in `LFCPNX/tied_inputs.json`. An open CIB input reads 1, so leaving them open changes the
   configuration. Which of the mux's three select pins is on which of its wires is not known (same net).
-- **Fixed wiring:** 899 pairs between the PCIELL and the PCSX4 (mostly PIPE) are hard-wired:
-  [fixed_pairs.json](26-pcie-pins/fixed_pairs.json). `ALTCLKIN` comes from the refclk mux.
+- **Fixed wiring:** 897 PCIELL-PCSX4 pairs (mostly PIPE) and 3 inside the PCS are hard-wired. They are in
+  `LFCPNX/fixed_pairs.json` in the database, with each pair's lane and the MODESEL values that use it.
+  Radiant's mapper rejects a design with two of the pairs swapped.
 - **Not located:** `CH<k>_AUXCLK`, which Radiant ties to constant 1 (an open input reads 1 as well).

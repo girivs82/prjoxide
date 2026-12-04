@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""PINS.md and fixed_pairs.json from the database and infer_pcie_conns.py's result. usage: write_pins_md.py RESULT.json DBDIR"""
+"""PINS.md, and the database's fixed_pairs.json, from the database and infer_pcie_conns.py's result. usage: write_pins_md.py RESULT.json DBDIR"""
 import json, os, re, sys
 res = json.load(open(sys.argv[1])); DB = os.path.join(sys.argv[2], "LFCPNX")
 tied = json.load(open(os.path.join(DB, "tied_inputs.json")))
@@ -34,11 +34,29 @@ r = rows("PCS_0", "PCSREFMUX8_CORE_PCSREFMUX0")
 L += ["", "## Reference clock mux (PCSREFMUX8, tile type PCS_0, wire `J<pin>_PCSREFMUX8_CORE_PCSREFMUX0`)", "", "| Pin | Wire | Tied |", "|---|---|---|"]
 L += ["| %s | %s | 0 |" % (k, r[k][0]) for k in sorted(r)]
 open("PINS.md", "w").write("\n".join(L) + "\n")
-def port(core, pin): return ("PCIELL." if core == "PCIELL_CORE" else "PCSX4.") + pin
-pairs = sorted(((port(a, b), port(c, d)) for a, b, c, d in res["fixed"]), key=lambda t: [nat(x) for x in t])
-open("fixed_pairs.json", "w").write('{\n "_comment": "Hard-wired connections between PCIELL and PCSX4 (driver, load): no fabric routing, connect them exactly like this.",\n "pairs": [\n'
-    + ",\n".join("  " + json.dumps(x) for x in pairs) + "\n ]\n}\n")
-print(len(p), "PCIELL,", len(lane), "x4 lane,", len(quad), "quad,", len(r), "refmux pins;", len(pairs), "fixed pairs;", len(voted), "voted")
+# hard-wired pairs. Lane k uses the same wires in every PCIELL mode; a mode just leaves lanes unused, and link 1 is on lane 3
+ALL, LINK1 = ["4CH", "2CH", "1CH", "2CH_1CH", "1CH_1CH"], ["2CH_1CH", "1CH_1CH"]
+LANE_MODES = {0: ALL, 1: ["4CH", "2CH", "2CH_1CH"], 2: ["4CH"], 3: ["4CH"] + LINK1}
+def pair(drv, load):
+    ll, pcs, dr = (drv[1], load[1], "out") if drv[0] == "PCIELL_CORE" else (load[1], drv[1], "in")
+    m = re.match(r"CH([0-3])_", pcs)
+    lane = int(m.group(1)) if m else None
+    if pcs.startswith("PIPE_PCLKOUT_LL"): lane = int(pcs[-1])
+    if ll.startswith("LINK1_") or ll == "PIPE_TX_CLKACK_N_X1": modes = LINK1
+    elif ll == "PIPE_TX_CLKACK_N_X43": modes = ["4CH"]
+    else: modes = LANE_MODES[lane] if lane is not None else ALL
+    return dict(pin=ll, dir=dr, to="PCS_CORE", lane=lane, to_pin=pcs, modes=modes)
+pairs, inner = [], [dict(pin="ALTCLKIN", dir="in", to="PCSREFMUX8_CORE", lane=None, to_pin="Q0CLKOUT")]
+for a, b, c, d in res["fixed"]:
+    if a == c: inner.append(dict(pin=d, dir="in", to=a, lane=None, to_pin=b))
+    else: pairs.append(pair((a, b), (c, d)))
+pairs.sort(key=lambda x: (x["dir"], nat(x["pin"]))); inner.sort(key=lambda x: x["pin"])
+EVID = ("Hard-wired connections of the PCIe blocks (no fabric routing): connect them exactly like this. 'dir' is the direction at 'pin' "
+        "('out': it drives 'to_pin'). 'lane': PCS lane, null for a quad-level pin. 'modes': PCIELL MODESEL values that use the pair; the wiring itself is the "
+        "same in all modes. Evidence: the 4CH designs of timing/fuzzers/LFCPNX/26-pcie-pins map and route with these pairs, and Radiant's mapper rejects a design with two of them swapped (tried on a TX data and an RX data pair). Modes: from Radiant's PHY wrapper, which has one lane layout per mode; the x4 wiring also maps in all five modes.")
+open(os.path.join(DB, "fixed_pairs.json"), "w").write('{\n "_comment": %s,\n' % json.dumps(EVID) + ",\n".join(
+    ' "%s": [\n%s\n ]' % (k, ",\n".join("  " + json.dumps(x) for x in v)) for k, v in (("PCIELL_CORE", pairs), ("PCS_CORE", inner))) + "\n}\n")
+print(len(p), "PCIELL,", len(lane), "x4 lane,", len(quad), "quad,", len(r), "refmux pins;", len(pairs), "PCIELL-PCS pairs;", len(voted), "voted")
 miss = set(tied["PCS_CORE"]) - {"CH%d_%s" % (i, k) for i in range(4) for k in P[i]} - set(quad)
 print("tied pins without a row:", sorted(miss)[:5])
 for i in range(1, 4):
